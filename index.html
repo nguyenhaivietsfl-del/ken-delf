@@ -361,16 +361,7 @@ function setTimer(sec, onEnd) {
 }
 function stopAll() { clearInterval(TM); AUD.stop(); SP.abort(); $('#timer').classList.add('hidden'); }
 
-/* ---------- vi phạm: chỉ cảnh báo ---------- */
-document.addEventListener('visibilitychange', function () {
-  if (document.visibilityState !== 'hidden' || !X || X.done || isPV()) return;
-  if (X.cur === 'PO') return;
-  X.viol = (X.viol || 0) + 1; LS.set('kdf_viol', LS.get('kdf_viol', 0) + 1); save();
-  var b = $('#warnbar'); b.textContent = '⚠️ Em vừa rời khỏi trang làm bài (' + X.viol + ' lần). Hãy tập trung như khi thi thật nhé!'; b.classList.remove('hidden');
-  setTimeout(function () { b.classList.add('hidden'); }, 6000);
-});
-
-
+/* ---------- vi phạm: xem shared/ken-guard.js ---------- */
 
 /* ---------- audio: mỗi bài phát 1 lần (file đã gồm 2 lần nghe như thi thật) ---------- */
 var AUD = (function () {
@@ -659,6 +650,13 @@ if (/[?&]preview=1/.test(location.search)) setTimeout(function () { $('#pvBtn').
 
 </script>
 <script src="bk.js"></script>
+<script>
+window.KEN_GUARD = {
+  active: function () { if (isPV()) return false; if (X && !X.done && X.cur !== 'PO' && document.querySelector('#exitBtn')) return true; return !!(window.BK && BK.active() && document.querySelector('#bkBack')); },
+  record: function (kind) { LS.set('kdf_viol', LS.get('kdf_viol', 0) + 1); if (X && !X.done) { X.viol = (X.viol || 0) + 1; save(); } var t = LS.get('kdf_violday', {}), k = new Date().toISOString().slice(0, 10); t[k] = (t[k] || 0) + 1; LS.set('kdf_violday', t); return t[k]; }
+};
+</script>
+<script src="shared/ken-guard.js"></script>
 <script>window.KEN_ACCT={app:'delf',student:'kdf_student',keys:['kdf_student','kdf_hist','kdf_sess_','kdf_view','kdf_viol'],skip:['kdf_q_']};</script>
 <script src="shared/ken-account.js"></script>
 </body>
