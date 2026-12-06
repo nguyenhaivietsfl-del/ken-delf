@@ -230,9 +230,9 @@ var KT = (function () {
   }
   function sync(ms) { clearTimeout(tm); tm = setTimeout(push, ms || 0); }
   return {
-    ev: function (title, score, detail, wrong, cefrTxt) {
+    ev: function (title, score, detail, wrong, cefrTxt, answers) {
       if (!student || isPV()) return;
-      var a = LS.get(qk(), []); a.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), t: new Date().toISOString(), kind: 'result', title: title, score: score, nWrong: wrong ? wrong.length : '', wrong: (wrong || []).slice(0, 40), cefr: cefrTxt || '', detail: detail || '' });
+      var a = LS.get(qk(), []); a.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), t: new Date().toISOString(), kind: 'result', title: title, score: score, nWrong: wrong ? wrong.length : '', wrong: (wrong || []).slice(0, 40), cefr: cefrTxt || '', detail: detail || '', answers: (answers || []).slice(0, 120) });
       LS.set(qk(), a.slice(-200)); sync(600);
     },
     sync: sync
@@ -467,23 +467,23 @@ function bindEx() {
 
 /* ---------- chấm ---------- */
 function gradeSec(code) {
-  var t = X.t, A = t.K.ans, sk = code.slice(0, 2), got = 0, max = 0, wrong = [];
+  var t = X.t, A = t.K.ans, sk = code.slice(0, 2), got = 0, max = 0, wrong = [], keys = [];
   exList(code).forEach(function (ex) {
     var c = sk + ex.n;
     ex.blocks.forEach(function (b) {
-      if (b.k === 'q') { var k = c + '.' + b.n; max += b.pts; if (A[k] && X.ans[k] === A[k]) got += b.pts; else wrong.push(k); }
-      if (b.k === 'match') { var keyed = 'ABCDEF'.split('').filter(function (L) { return A[c + '.' + L]; }), per = (ex.pts || 8) / keyed.length; keyed.forEach(function (L) { var k = c + '.' + L; max += per; if (String(X.ans[k] || '') === String(A[k])) got += per; else wrong.push(k); }); }
-      if (b.k === 'grid') { var per3 = (ex.pts || b.rows.length) / b.rows.length; b.rows.forEach(function (r, i) { var k = c + '.r' + (i + 1); max += per3; if (A[k] && X.ans[k] === A[k]) got += per3; else wrong.push(k); }); }
-      if (b.k === 'yesno') { var per2 = (ex.pts || 5) / 5; [1, 2, 3, 4, 5].forEach(function (n) { var k = c + '.' + n; max += per2; if (A[k] && X.ans[k] === A[k]) got += per2; else wrong.push(k); }); }
+      if (b.k === 'q') { var k = c + '.' + b.n; keys.push(k); max += b.pts; if (A[k] && X.ans[k] === A[k]) got += b.pts; else wrong.push(k); }
+      if (b.k === 'match') { var keyed = 'ABCDEF'.split('').filter(function (L) { return A[c + '.' + L]; }), per = (ex.pts || 8) / keyed.length; keyed.forEach(function (L) { var k = c + '.' + L; keys.push(k); max += per; if (String(X.ans[k] || '') === String(A[k])) got += per; else wrong.push(k); }); }
+      if (b.k === 'grid') { var per3 = (ex.pts || b.rows.length) / b.rows.length; b.rows.forEach(function (r, i) { var k = c + '.r' + (i + 1); keys.push(k); max += per3; if (A[k] && X.ans[k] === A[k]) got += per3; else wrong.push(k); }); }
+      if (b.k === 'yesno') { var per2 = (ex.pts || 5) / 5; [1, 2, 3, 4, 5].forEach(function (n) { var k = c + '.' + n; keys.push(k); max += per2; if (A[k] && X.ans[k] === A[k]) got += per2; else wrong.push(k); }); }
     });
   });
-  return { got: got, max: max, wrong: wrong };
+  return { got: got, max: max, wrong: wrong, keys: keys };
 }
 function submitSection() {
   var code = X.secs[X.si], sk = code.slice(0, 2); setTimer(null); AUD.stop();
   if (sk === 'PE') return submitWriting(code);
   var g = gradeSec(code);
-  X.res[code] = { got: Math.round(g.got * 2) / 2, max: g.max, score: code.length === 2 ? Math.round(g.got / g.max * 25 * 2) / 2 : null, wrong: g.wrong };
+  X.res[code] = { got: Math.round(g.got * 2) / 2, max: g.max, score: code.length === 2 ? Math.round(g.got / g.max * 25 * 2) / 2 : null, wrong: g.wrong, keys: g.keys };
   nextSection();
 }
 function nextSection() { X.si++; X.pi = 0; X.left = null; X.secCode = null; save(); if (X.si < X.secs.length) betweenSections(); else finish(); }
@@ -605,7 +605,9 @@ function finish() {
   H[X.key] = { t: Date.now(), summary: summary, score: X.secs.length === 1 && X.secs[0].length === 2 ? one.score : null };
   LS.set('kdf_hist', H); LS.del('kdf_sess_' + X.key);
   var pct = (function () { var g = 0, m = 0; X.secs.forEach(function (c) { var r = X.res[c]; if (r && r.max) { g += r.got; m += r.max; } }); return m ? Math.round(g / m * 100) : ''; })();
-  KT.ev('DELF ' + labelOf(X.key), pct, summary + (X.viol ? ' · ⚠️ rời trang ' + X.viol + ' lần' : ''), wrong, X.t.level);
+  var answers = [];
+  X.secs.forEach(function (code) { var r = X.res[code] || {}; (r.keys || []).forEach(function (k) { var a = X.t.K.ans[k], m = X.ans[k], ok = m != null && String(m) === String(a); answers.push((ok ? '✓ ' : '✗ ') + k + ': HS ' + (m == null || m === '' ? '(bỏ trống)' : m) + (ok ? '' : ' · Đúng ' + (a || '—'))); }); });
+  KT.ev('DELF ' + labelOf(X.key), pct, summary + (X.viol ? ' · ⚠️ rời trang ' + X.viol + ' lần' : ''), wrong, X.t.level, answers);
   showResult(tot, all, min5);
 }
 function showResult(tot, all, min5) {
