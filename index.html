@@ -285,8 +285,9 @@ function drawList() {
   var H = hist(), list = CAT.filter(function (c) { return c.level === VIEW.level; });
   var h = '<div><span class="eyebrow">Bonjour ' + esc(student.name.split(' ').pop()) + ' !</span><h2 style="margin-top:10px">Chọn bài để luyện</h2></div>' +
     '<div class="chips"><span class="lab">Niveau :</span>' + LEVELS.map(function (l) { var n = CAT.filter(function (c) { return c.level === l; }).length; return '<button data-lv="' + l + '" class="' + (VIEW.level === l ? 'on' : '') + '">DELF ' + l + (n ? '' : ' (sắp có)') + '</button>'; }).join('') + '</div>' +
-    '<div class="seg">' + [['full', '📝 Đề đầy đủ'], ['skill', '🎯 Theo kỹ năng'], ['ex', '🧩 Theo dạng bài'], ['book', '📚 Bài tập giáo trình']].map(function (t) { return '<button data-tab="' + t[0] + '" class="' + (VIEW.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>';
+    '<div class="seg">' + [['full', '📝 Đề đầy đủ'], ['skill', '🎯 Theo kỹ năng'], ['ex', '🧩 Theo dạng bài'], ['book', '📚 Bài tập giáo trình'], ['done', '📂 Bài đã làm (' + LS.get('kdf_done', []).length + ')']].map(function (t) { return '<button data-tab="' + t[0] + '" class="' + (VIEW.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>';
   if (VIEW.tab === 'book') return BK.list(h);
+  if (VIEW.tab === 'done') return doneList(h);
   if (VIEW.tab === 'skill') h += '<div class="chips">' + ORDER.map(function (k) { return '<button data-skill="' + k + '" class="' + (VIEW.skill === k ? 'on' : '') + '">' + SKI[k] + ' ' + k + '</button>'; }).join('') + '<span class="lab" style="margin-left:6px">' + SKN[VIEW.skill] + ' · ⏱ ' + TIME[VIEW.level][VIEW.skill] + ' phút</span></div>';
   if (VIEW.tab === 'ex') {
     var exs = {}; list.forEach(function (c) { ['CO', 'CE', 'PE', 'PO'].forEach(function (s) { (c.exs[s] || []).forEach(function (n) { exs[s + n] = 1; }); }); });
@@ -322,6 +323,26 @@ function drawList() {
 
 /* ---------- phiên làm bài ---------- */
 var X = null;
+
+/* ===== 📂 Bài đã làm: lưu bài làm để học sinh xem lại bất cứ lúc nào ===== */
+function saveDone(extra, summary) {
+  try {
+    var c = {}; for (var k in X) if (k !== 't') c[k] = X[k];
+    var js = JSON.stringify(c); if (js.length > 400000) return;
+    var L = LS.get('kdf_done', []); L.unshift({ at: Date.now(), key: X.key, id: X.id, label: labelOf(X.key), summary: summary || '', ex: extra || null, X: JSON.parse(js) });
+    for (var n = Math.min(L.length, 40); n > 0; n = Math.floor(n * 0.6)) { try { localStorage.setItem('kdf_done', JSON.stringify(L.slice(0, n))); break; } catch (e) {} }
+  } catch (e) {}
+}
+function doneList(h) {
+  var L = LS.get('kdf_done', []);
+  h += '<p class="muted small" style="margin:12px 0 0">Tất cả bài em đã nộp được lưu ở đây (40 bài gần nhất, đồng bộ theo email). Bấm <b>Xem lại</b> để xem lại đáp án em chọn, đáp án đúng, lời giải/audio script và bài viết của em.</p>';
+  if (!L.length) h += '<div class="empty">Em chưa nộp bài nào.</div>';
+  else h += '<div class="tests">' + L.map(function (e, i) { var d = new Date(e.at); return '<div class="tcard"><span class="tag">' + d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2) + '</span><h3>' + esc(e.label) + '</h3>' + (e.summary ? '<span class="badge">' + esc(e.summary) + '</span>' : '') + '<button class="btn primary" data-rv="' + i + '">🔎 Xem lại bài làm</button></div>'; }).join('') + '</div>';
+  app.innerHTML = h;
+  $$('[data-tab]').forEach(function (b) { b.onclick = function () { VIEW.tab = b.dataset.tab; drawList(); }; });
+  $$('[data-lv]').forEach(function (b) { b.onclick = function () { VIEW.level = b.dataset.lv; drawList(); }; });
+  $$('[data-rv]').forEach(function (b) { b.onclick = function () { var e = L[+b.dataset.rv]; app.innerHTML = '<div class="loading">Đang mở bài làm…</div>'; loadTest(e.id).then(function (t) { X = JSON.parse(JSON.stringify(e.X)); X.t = t; X.done = true; X.review = true; showResult(e.ex ? e.ex.tot : 0, e.ex ? e.ex.all : false, e.ex ? e.ex.min5 : false); window.scrollTo(0, 0); }).catch(function (er) { toast('Không mở được: ' + er.message); drawList(); }); }; });
+}
 function loadTest(id) { return CACHE[id] ? Promise.resolve(CACHE[id]) : getJSON('data/' + id + '.json').then(function (t) { t.K = dec(t.k); CACHE[id] = t; return t; }); }
 function labelOf(key) { var id = key.split('|')[0], w = key.split('|')[1], c = (CAT || []).filter(function (x) { return x.id === id; })[0] || {}; return 'DELF ' + (c.level || '') + ' · ' + (c.book || '') + ' · ' + (c.title || id) + ' · ' + (w === 'full' ? 'Đề đầy đủ' : w.length === 2 ? SKN[w] : w.slice(0, 2) + ' Exercice ' + w.slice(2)); }
 function start(key) {
@@ -608,6 +629,7 @@ function finish() {
   var answers = [];
   X.secs.forEach(function (code) { var r = X.res[code] || {}; (r.keys || []).forEach(function (k) { var a = X.t.K.ans[k], m = X.ans[k], ok = m != null && String(m) === String(a); answers.push((ok ? '✓ ' : '✗ ') + k + ': HS ' + (m == null || m === '' ? '(bỏ trống)' : m) + (ok ? '' : ' · Đúng ' + (a || '—'))); }); });
   KT.ev('DELF ' + labelOf(X.key), pct, summary + (X.viol ? ' · ⚠️ rời trang ' + X.viol + ' lần' : ''), wrong, X.t.level, answers);
+  saveDone({ tot: tot, all: all, min5: min5 }, summary);
   showResult(tot, all, min5);
 }
 function showResult(tot, all, min5) {
@@ -659,7 +681,7 @@ window.KEN_GUARD = {
 };
 </script>
 <script src="shared/ken-guard.js"></script>
-<script>window.KEN_ACCT={app:'delf',student:'kdf_student',keys:['kdf_student','kdf_hist','kdf_sess_','kdf_view','kdf_viol'],skip:['kdf_q_']};</script>
+<script>window.KEN_ACCT={app:'delf',student:'kdf_student',keys:['kdf_student','kdf_hist','kdf_done','kdf_sess_','kdf_view','kdf_viol'],skip:['kdf_q_']};</script>
 <script src="shared/ken-account.js"></script>
 </body>
 </html>
