@@ -676,7 +676,7 @@ if (/[?&]preview=1/.test(location.search)) setTimeout(function () { $('#pvBtn').
 <script src="bk.js"></script>
 <script>
 window.KEN_GUARD = {
-  active: function () { if (isPV()) return false; if (X && !X.done && X.cur !== 'PO' && document.querySelector('#exitBtn')) return true; return !!(window.BK && BK.active() && document.querySelector('#bkBack')); },
+  active: function () { if (X && !X.done && X.cur !== 'PO' && document.querySelector('#exitBtn')) return true; return !!(window.BK && BK.active() && document.querySelector('#bkBack')); },
   record: function (kind) { LS.set('kdf_viol', LS.get('kdf_viol', 0) + 1); if (X && !X.done) { X.viol = (X.viol || 0) + 1; save(); } var t = LS.get('kdf_violday', {}), k = new Date().toISOString().slice(0, 10); t[k] = (t[k] || 0) + 1; LS.set('kdf_violday', t); return t[k]; }
 };
 </script>
