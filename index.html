@@ -630,6 +630,7 @@ function finish() {
   X.secs.forEach(function (code) { var r = X.res[code] || {}; (r.keys || []).forEach(function (k) { var a = X.t.K.ans[k], m = X.ans[k], ok = m != null && String(m) === String(a); answers.push((ok ? '✓ ' : '✗ ') + k + ': HS ' + (m == null || m === '' ? '(bỏ trống)' : m) + (ok ? '' : ' · Đúng ' + (a || '—'))); }); });
   KT.ev('DELF ' + labelOf(X.key), pct, summary + (X.viol ? ' · ⚠️ rời trang ' + X.viol + ' lần' : ''), wrong, X.t.level, answers);
   saveDone({ tot: tot, all: all, min5: min5 }, summary);
+  X._pct = X.secs.length === 4 && all ? tot : pct;
   showResult(tot, all, min5);
 }
 function showResult(tot, all, min5) {
@@ -647,6 +648,7 @@ function showResult(tot, all, min5) {
     if (sk === 'PO') { if (r.skipped) h += '<p class="muted">Em đã bỏ qua phần nói.</p>'; else { h += aiBox(r.ai, r.aiError); if (r.url) h += '<div class="ai"><b>🎧 Bài nói của em:</b><audio controls src="' + esc(r.url) + '" style="width:100%;margin-top:8px"></audio>' + (r.audioUrl ? '<div class="small"><a href="' + esc(r.audioUrl) + '" target="_blank" rel="noopener">File đã lưu trên Google Drive</a></div>' : '') + '</div>'; if (r.transcript) h += '<details class="box"><summary>📝 Bản chép lời tự động</summary><div class="script">' + esc(r.transcript) + '</div></details>'; } }
   });
   app.innerHTML = h; window.scrollTo(0, 0); AUD.bind(app);
+  if (window.KEN_PASS && !X.review && X._pct !== '' && X._pct != null && !X._kp) { X._kp = 1; KEN_PASS.mount({ app: 'delf', key: X.key, title: 'DELF ' + labelOf(X.key), pct: X._pct, st: (typeof student !== 'undefined' ? student : null) || LS.get('kdf_student'), el: document.querySelector('.scores') }); }
   $('#backList').onclick = function () { X = null; renderList(); };
 }
 function aiBox(ai, err) {
@@ -681,6 +683,7 @@ window.KEN_GUARD = {
 };
 </script>
 <script src="shared/ken-guard.js"></script>
+<script src="shared/ken-pass.js?v=1"></script>
 <script>window.KEN_ACCT={app:'delf',student:'kdf_student',keys:['kdf_student','kdf_hist','kdf_done','kdf_sess_','kdf_view','kdf_viol'],skip:['kdf_q_']};</script>
 <script src="shared/ken-account.js"></script>
 </body>
